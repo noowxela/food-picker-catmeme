@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # Frontend had no CI: the Pages workflow only builds on main.
+      - name: Build frontend static site
+        working-directory: frontend
+        run: bash scripts/build-static-site.sh "$RUNNER_TEMP/site" && test -f "$RUNNER_TEMP/site/index.html" && test -f "$RUNNER_TEMP/site/assets/js/config.js"
+
+      - name: Restaurant write routes require auth
+        run: node scripts/check-restaurant-auth.mjs
+
+      - name: Verification skill scripts parse
+        run: |
+          for f in .cursor/skills/verify-food-picker-catmeme/scripts/*.mjs; do node --check "$f"; done
